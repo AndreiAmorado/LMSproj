@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Eye, EyeOff, Mail, Lock, GraduationCap } from 'lucide-react';
+import api from '../utils/api';
 
 export default function LoginPage() {
   const [formData, setFormData] = useState({
@@ -10,6 +11,16 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState({});
   const [isLoading, setIsLoading] = useState(false);
+
+  const loginUser = async (userData) => {
+        try {
+            const response = await api.post("/auth/login", userData);
+            return response.data;
+        } catch (error) {
+            // Optionally log or handle different error structures
+            throw error.response?.data || { message: "Login failed." };
+        }
+  };
 
   const handleInputChange = (e) => {
     const { name, value, type, checked } = e.target;
@@ -42,17 +53,24 @@ export default function LoginPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    
-    if (!validateForm()) return;
-    
-    setIsLoading(true);
-    
-    // Simulate API call
-    setTimeout(() => {
-      setIsLoading(false);
-      alert('Login successful! (This is a demo)');
-    }, 2000);
-  };
+
+        if (!validateForm()) return;
+
+        setIsLoading(true);
+
+        try {
+            const data = await loginUser(formData.email, formData.password, formData.rememberMe);
+      alert('Login successful!');
+            // You can also reset form or redirect here
+        } catch (err) {
+            setErrors((prev) => ({
+            ...prev,
+            form: err.message || "Something went wrong during login.",
+            }));
+        } finally {
+            setIsLoading(false);
+        }
+    };
 
   const handleGoogleSignIn = () => {
     alert('Google Sign-In clicked! (Integration needed)');
