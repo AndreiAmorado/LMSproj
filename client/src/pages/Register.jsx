@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Eye, EyeOff, User, Mail, Lock, GraduationCap } from 'lucide-react';
+import api from "../utils/api";
 
 export default function RegisterPage() {
   const [formData, setFormData] = useState({
@@ -13,6 +14,17 @@ export default function RegisterPage() {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [errors, setErrors] = useState({});
   const [isLoading, setIsLoading] = useState(false);
+
+  const registerUser = async (userData) => {
+        try {
+            const response = await api.post("/auth/register", userData);
+            return response.data;
+        } catch (error) {
+            // Optionally log or handle different error structures
+            throw error.response?.data || { message: "Registration failed." };
+        }
+  };
+
 
   const handleInputChange = (e) => {
     const { name, value } = e.target;
@@ -52,17 +64,25 @@ export default function RegisterPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    
-    if (!validateForm()) return;
-    
-    setIsLoading(true);
-    
-    // Simulate API call
-    setTimeout(() => {
-      setIsLoading(false);
-      alert('Registration successful! (This is a demo)');
-    }, 2000);
-  };
+
+        if (!validateForm()) return;
+
+        setIsLoading(true);
+
+        try {
+            const response = await registerUser(formData);
+            alert("Registration successful!");
+            // You can also reset form or redirect here
+        } catch (err) {
+            setErrors((prev) => ({
+            ...prev,
+            form: err.message || "Something went wrong during registration.",
+            }));
+        } finally {
+            setIsLoading(false);
+        }
+    };
+
 
   const handleGoogleSignUp = () => {
     alert('Google Sign-Up clicked! (Integration needed)');
@@ -100,7 +120,7 @@ export default function RegisterPage() {
         </div>
 
         {/* Registration Form */}
-        <div className="bg-white/90 backdrop-blur-sm rounded-2xl shadow-xl p-8 border border-white/20">
+        <form className="bg-white/90 backdrop-blur-sm rounded-2xl shadow-xl p-8 border border-white/20" onSubmit={handleSubmit}>
           <div className="space-y-6">
             
             {/* Full Name */}
@@ -305,7 +325,7 @@ export default function RegisterPage() {
               </button>
             </p>
           </div>
-        </div>
+        </form>
       </div>
     </div>
   );
