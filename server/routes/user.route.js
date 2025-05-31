@@ -14,8 +14,8 @@ router.get('/auth/google',
 );
 
 router.get('/auth/google/callback',
-    passport.authenticate('google', { session: false, failureRedirect: '/login' }),
-    userController.googleCallback // This will issue a JWT
+    passport.authenticate('google', { session: false, failureRedirect: '/users/auth/google' }),
+    userController.loginUserWithGoogle // This will issue a JWT
 );
   
 

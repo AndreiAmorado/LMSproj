@@ -84,7 +84,7 @@ module.exports.deleteUser = async (req, res) => {
   }
 };
 
-
+// Handle local login
 module.exports.loginUser = async (req, res) => {
   try {
     const { email, password } = req.body;
@@ -109,8 +109,8 @@ module.exports.loginUser = async (req, res) => {
   }
 };
 
-
-module.exports.googleCallback = async (req, res) => {
+// Handle Google login
+module.exports.loginUserWithGoogle = async (req, res) => {
   try {
     const user = req.user;
 
