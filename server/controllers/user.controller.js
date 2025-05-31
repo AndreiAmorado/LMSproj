@@ -1,3 +1,4 @@
+const { generateToken } = require('../middlewares/auth');
 const User = require('../models/User');
 const bcrypt = require('bcrypt');
 
@@ -42,7 +43,9 @@ module.exports.registerUser = async (req, res) => {
     });
 
     await user.save();
+
     const { password: _, ...userData } = user.toObject();
+
     res.status(201).json(userData);
   } catch (err) {
     res.status(400).json({ error: err.message });
@@ -78,5 +81,30 @@ module.exports.deleteUser = async (req, res) => {
     res.json({ message: 'User deleted' });
   } catch (err) {
     res.status(400).json({ error: err.message });
+  }
+};
+
+
+module.exports.loginUser = async (req, res) => {
+  try {
+    const { email, password } = req.body;
+
+    const user = await User.findOne({ email });
+    if (!user || user.loginType !== 'local') {
+      return res.status(401).json({ error: 'Invalid credentials' });
+    }
+
+    const isMatch = await bcrypt.compare(password, user.password);
+    if (!isMatch) {
+      return res.status(401).json({ error: 'Invalid credentials' });
+    }
+
+    const token = generateToken({ id: user._id, role: user.role });
+    const { password: _, ...userData } = user.toObject();
+
+    res.json({ token, user: userData });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Server error' });
   }
 };
