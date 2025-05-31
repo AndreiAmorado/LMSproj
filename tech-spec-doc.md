@@ -15,7 +15,6 @@
 5. [API Endpoints](#5-api-endpoints)
 6. [Folder Structure](#6-folder-structure)
 7. [Key Features for Portfolio Demonstration](#7-key-features-for-portfolio-demonstration)
-8. [Development Phases](#8-development-phases)
 9. [Deployment Strategy](#9-deployment-strategy)
 10. [Testing Approach](#10-testing-approach)
 11. [Portfolio Presentation Points](#11-portfolio-presentation-points)
@@ -42,16 +41,17 @@
 - Atlas cloud database or local MongoDB instance
 
 ### Additional Tools
-- **Development**: Nodemon, Concurrently
-- **Testing**: Jest, React Testing Library
+- **Development**: Nodemon
+- **Testing**: Mocha Chai
 - **Version Control**: Git/GitHub
-- **Deployment**: Heroku/Netlify or Vercel
+- **Deployment**: Vercel and Render
 
 ## 3. Core Features (MVP)
 
 ### 3.1 User Authentication
-- User registration and login
-- JWT-based session management
+- User registration and login (traditional + Google SSO)
+- JWT Authentication
+- Google OAuth2.0 integration
 - Basic profile management
 - Role-based access (Student, Instructor, Admin)
 
@@ -59,7 +59,7 @@
 - Create/edit/delete courses (Instructors)
 - Course listing and search
 - Course enrollment/unenrollment
-- Basic course content upload (text, images, PDFs)
+- Basic course content upload (text, images, PDFs, MDs)
 
 ### 3.3 Learning Interface
 - Course dashboard for enrolled students
@@ -78,35 +78,52 @@
 ### Users Collection
 ```javascript
 {
-  _id: ObjectId,
-  name: String,
-  email: String (unique),
-  password: String (hashed),
-  role: String (student/instructor/admin),
-  avatar: String (optional),
-  createdAt: Date,
-  updatedAt: Date
+    _id: ObjectId,
+    name: String,
+    email: String (unique),
+    password: {
+        type: String,
+        required: function () {
+            return this.loginType === 'local';
+        },
+        validate: {
+        validator: function (v) {
+        // Require non-empty string if loginType is local
+            return this.loginType !== 'local' || (typeof v === 'string' && v.trim().length > 0);
+            },
+            message: 'Password cannot be empty for local users.'
+        }
+    },
+    loginType: {
+        type: String,
+        enum: ['local', 'google'],
+        default: 'local'
+    },    
+    role: String (student/instructor/admin),
+    avatar: String (optional),
+    createdAt: Date,
+    updatedAt: Date
 }
 ```
 
 ### Courses Collection
 ```javascript
 {
-  _id: ObjectId,
-  title: String,
-  description: String,
-  instructor: ObjectId (ref: User),
-  category: String,
-  lessons: [
-    {
-      title: String,
-      content: String,
-      materials: [String] // file paths
-    }
-  ],
-  enrolledStudents: [ObjectId] (ref: User),
-  createdAt: Date,
-  updatedAt: Date
+    _id: ObjectId,
+    title: String,
+    description: String,
+    instructor: ObjectId (ref: User),
+    category: String,
+    lessons: [
+        {
+        title: String,
+        content: String,
+        materials: [String] // file paths
+        }
+    ],
+    enrolledStudents: [ObjectId] (ref: User),
+    createdAt: Date,
+    updatedAt: Date
 }
 ```
 
@@ -124,17 +141,19 @@
       completedAt: Date
     }
   ],
-  overallProgress: Number // percentage
+  overallProgress: Number // percentage,
 }
 ```
 
 ## 5. API Endpoints
 
 ### Authentication Routes
-- `POST /api/auth/register` - User registration
-- `POST /api/auth/login` - User login
+- `POST /api/auth/register` - User registration 
+- `POST /api/auth/login` - User login 
 - `GET /api/auth/profile` - Get user profile (protected)
 - `PUT /api/auth/profile` - Update profile (protected)
+- `GET /api/auth/google` - Initiate Google OAuth
+- `GET /api/auth/google/callback` - Google OAuth callback
 
 ### Course Routes
 - `GET /api/courses` - Get all courses
@@ -189,30 +208,6 @@ lms-project/
 - Responsive design principles
 - Git workflow with meaningful commits
 - Documentation and code comments
-
-## 8. Development Phases
-
-### Phase 1: Setup & Authentication (Week 1)
-- Project initialization and folder structure
-- User authentication system
-- Basic UI components and routing
-
-### Phase 2: Core Functionality (Week 2-3)
-- Course CRUD operations
-- User enrollment system
-- Basic dashboard implementation
-
-### Phase 3: Enhanced Features (Week 4)
-- Progress tracking system
-- Quiz functionality
-- File upload capabilities
-- UI polish and responsive design
-
-### Phase 4: Testing & Deployment (Week 5)
-- Unit testing implementation
-- Bug fixes and optimization
-- Deployment setup
-- Documentation completion
 
 ## 9. Deployment Strategy
 
@@ -278,5 +273,3 @@ If time permits or for continued development:
 - Secure authentication implementation
 - Successfully deployed and accessible online
 - Comprehensive README with setup instructions
-
-This specification focuses on creating a solid, demonstrable project that showcases full-stack development skills while remaining achievable within a reasonable timeframe for a portfolio project.
