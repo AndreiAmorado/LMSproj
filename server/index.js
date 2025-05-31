@@ -4,6 +4,8 @@ const express = require("express");
 const cors = require("cors");
 const db = require("./config/db")
 require('dotenv').config()
+const passport = require('passport');
+require('./config/passport');
 
 const userRoutes = require("./routes/user.route");
 // const courseRoutes = require("./routes/course.route");
@@ -17,6 +19,8 @@ const corsSettings = {
 	origin: ['*']
 }
 
+
+app.use(passport.initialize());
 app.use(cors(corsSettings));
 app.use(express.json())
 app.use(express.urlencoded({extended:true}))

@@ -108,3 +108,20 @@ module.exports.loginUser = async (req, res) => {
     res.status(500).json({ error: 'Server error' });
   }
 };
+
+
+module.exports.googleCallback = async (req, res) => {
+  try {
+    const user = req.user;
+
+    const token = generateToken({ id: user._id, role: user.role });
+    const { password: _, ...userData } = user.toObject();
+
+
+    // res.json({ token, user: userData });
+    res.redirect(`${process.env.CLIENT_URL}/google-login?token=${token}&user=${JSON.stringify(userData)}`);
+
+  } catch (err) {
+    res.status(500).json({ error: 'Google login failed' });
+  }
+};
