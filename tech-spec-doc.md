@@ -11,10 +11,11 @@
 1. [Project Overview](#1-project-overview)
 2. [Technology Stack](#2-technology-stack)
 3. [Core Features (MVP)](#3-core-features-mvp)
-4. [Database Schema](#4-database-schema)
-5. [API Endpoints](#5-api-endpoints)
-6. [Folder Structure](#6-folder-structure)
-7. [Key Features for Portfolio Demonstration](#7-key-features-for-portfolio-demonstration)
+4. [Core Functionalities](#4-core-functionalities)
+5. [Database Schema](#4-database-schema)
+6. [API Endpoints](#5-api-endpoints)
+7. [Folder Structure](#6-folder-structure)
+8. [Key Features for Portfolio Demonstration](#7-key-features-for-portfolio-demonstration)
 9. [Deployment Strategy](#9-deployment-strategy)
 10. [Testing Approach](#10-testing-approach)
 11. [Portfolio Presentation Points](#11-portfolio-presentation-points)
@@ -27,13 +28,17 @@
 - Component-based UI architecture
 - React Router for navigation
 - Context API for state management
-- Responsive design with CSS modules/Styled Components
+- Responsive design using Tailwind
+- AXIOS for fetching of data and React Query
 
 ### Backend: Node.js + Express.js
 - RESTful API architecture
 - JWT authentication
 - Express middleware for validation and error handling
 - File upload handling with Multer
+- Bcrypt for hashing password
+- Passport for google authentication
+- CORS to allow Cross-Origin Resource Sharing
 
 ### Database: MongoDB
 - Document-based data storage
@@ -73,7 +78,346 @@
 - Progress statistics
 - Recent activity feed
 
-## 4. Database Schema
+## 4. Core Functionalities
+
+### 4.1 User Authentication
+```javascript 
+// Traditional Registration
+function registerUser(userData) {
+    if (!userData.email.includes("@")) {
+        return { error: "Invalid email format" };
+    }
+
+    if(typeof userData.passsword !== "undefined" && userData.password !== ""){
+        return { error: "Password must not be empty" }
+    }
+    
+    const existingUser = findUserByEmail(userData.email);
+    if (existingUser) {
+        return { error: "Email already registered" };
+    }
+    
+    const hashedPassword = bcrypt.hash(userData.password);
+    const newUser = {
+        name: userData.name,
+        email: userData.email,
+        password: hashedPassword,
+        loginType: "local",
+        role: userData.role || "student"
+    };
+    
+    saveUserToDatabase(newUser);
+    const token = generateJWT(newUser._id);
+    return { success: true, token: token };
+}
+
+// Google SSO Authentication
+function authenticateWithGoogle(googleProfile) {
+    let user = findUserByGoogleId(googleProfile.id) || findUserByEmail(googleProfile.email);
+    
+    if (user) {
+        user.profilePicture = googleProfile.picture;
+        updateUserInDatabase(user);
+    } else {
+        user = {
+            name: googleProfile.name,
+            email: googleProfile.email,
+            loginType: "google",
+            password: null,
+            role: "student"
+        };
+        saveUserToDatabase(user);
+    }
+    
+    const token = generateJWT(user._id);
+    return { success: true, token: token };
+}
+
+// Login Verification
+function loginUser(email, password) {
+    const user = findUserByEmail(email);
+    if (!user) {
+        return { error: "Invalid credentials" };
+    }
+    
+    if (user.loginType === "google") {
+        return { error: "Please use Google Sign-In" };
+    }
+    
+    const isPasswordValid = bcrypt.compare(password, user.password);
+    if (!isPasswordValid) {
+        return { error: "Invalid credentials" };
+    }
+    
+    const token = generateJWT(user._id);
+    return { success: true, token: token };
+}
+```
+
+### 4.2 Course Management
+```javascript
+// Create Course (Instructor Only)
+function createCourse(courseData, instructorId) {
+    const instructor = findUserById(instructorId);
+    if (instructor.role !== "instructor") {
+        return { error: "Unauthorized access" };
+    }
+    
+    if (!courseData.title || !courseData.description) {
+        return { error: "Title and description are required" };
+    }
+    
+    const newCourse = {
+        title: courseData.title,
+        description: courseData.description,
+        instructor: instructorId,
+        category: courseData.category,
+        lessons: [],
+        enrolledStudents: []
+    };
+    
+    saveCourseToDatabase(newCourse);
+    return { success: true, course: newCourse };
+}
+
+// Add Lesson to Course
+function addLesson(courseId, lessonData, instructorId) {
+    const course = findCourseById(courseId);
+    if (course.instructor !== instructorId) {
+        return { error: "Unauthorized access" };
+    }
+    
+    const lesson = {
+        title: lessonData.title,
+        content: lessonData.content,
+        materials: lessonData.materials || []
+    };
+    
+    course.lessons.push(lesson);
+    updateCourseInDatabase(course);
+    return { success: true, course: course };
+}
+
+// Enroll Student in Course
+function enrollStudent(courseId, studentId) {
+    const course = findCourseById(courseId);
+    const student = findUserById(studentId);
+    
+    if (student.role !== "student") {
+        return { error: "Only students can enroll" };
+    }
+    
+    if (course.enrolledStudents.includes(studentId)) {
+        return { error: "Already enrolled in course" };
+    }
+    
+    course.enrolledStudents.push(studentId);
+    updateCourseInDatabase(course);
+    
+    const progressRecord = {
+        student: studentId,
+        course: courseId,
+        completedLessons: [],
+        quizScores: [],
+        overallProgress: 0
+    };
+    
+    saveProgressToDatabase(progressRecord);
+    return { success: true, message: "Enrolled successfully" };
+}
+```
+
+### 4.3 Learning Interface
+```javascript
+// Get Course Content for Student
+function getCourseContent(courseId, studentId) {
+    const course = findCourseById(courseId);
+    if (!course.enrolledStudents.includes(studentId)) {
+        return { error: "Not enrolled in this course" };
+    }
+    
+    const progress = findProgressRecord(studentId, courseId);
+    
+    course.lessons.forEach((lesson, index) => {
+        lesson.isCompleted = progress.completedLessons.includes(index);
+        lesson.quizScore = progress.quizScores.find(score => score.lessonIndex === index)?.score || null;
+    });
+    
+    return { success: true, course: course, progress: progress };
+}
+
+// Mark Lesson as Complete
+function completeLesson(courseId, lessonIndex, studentId) {
+    const progress = findProgressRecord(studentId, courseId);
+    
+    if (!progress.completedLessons.includes(lessonIndex)) {
+        progress.completedLessons.push(lessonIndex);
+    }
+    
+    const course = findCourseById(courseId);
+    const totalLessons = course.lessons.length;
+    progress.overallProgress = (progress.completedLessons.length / totalLessons) * 100;
+    
+    updateProgressInDatabase(progress);
+    return { success: true, progress: progress };
+}
+```
+
+### 4.4 Quiz System Implementation
+```javascript
+// Create Quiz Question (Instructor)
+function createQuiz(courseId, lessonIndex, quizData) {
+    const course = findCourseById(courseId);
+    
+    if (!quizData.questions || quizData.questions.length === 0) {
+        return { error: "Quiz must have at least one question" };
+    }
+    
+    course.lessons[lessonIndex].quiz = {
+        questions: quizData.questions,
+        totalPoints: quizData.questions.reduce((sum, q) => sum + q.points, 0)
+    };
+    
+    updateCourseInDatabase(course);
+    return { success: true, message: "Quiz created successfully" };
+}
+
+// Submit Quiz Answers (Student)
+function submitQuiz(courseId, lessonIndex, answers, studentId) {
+    const course = findCourseById(courseId);
+    const quiz = course.lessons[lessonIndex].quiz;
+    
+    let score = 0;
+    answers.forEach((answer, index) => {
+        if (answer === quiz.questions[index].correctAnswer) {
+            score += quiz.questions[index].points;
+        }
+    });
+    
+    const percentage = (score / quiz.totalPoints) * 100;
+    const progress = findProgressRecord(studentId, courseId);
+    
+    const quizResult = {
+        lessonIndex: lessonIndex,
+        score: percentage,
+        completedAt: new Date()
+    };
+    
+    const existingScoreIndex = progress.quizScores.findIndex(s => s.lessonIndex === lessonIndex);
+    if (existingScoreIndex >= 0) {
+        progress.quizScores[existingScoreIndex] = quizResult;
+    } else {
+        progress.quizScores.push(quizResult);
+    }
+    
+    if (percentage >= 70) {
+        completeLesson(courseId, lessonIndex, studentId);
+    }
+    
+    updateProgressInDatabase(progress);
+    return { success: true, score: percentage, results: quiz.questions };
+}
+```
+
+### 4.5 Dashboard Data Generation
+```javascript
+// Student Dashboard
+function generateStudentDashboard(studentId) {
+    const enrolledCourses = findCoursesByStudent(studentId);
+    const dashboardData = {
+        totalEnrolledCourses: enrolledCourses.length,
+        completedCourses: 0,
+        averageProgress: 0,
+        recentActivity: []
+    };
+    
+    let totalProgress = 0;
+    enrolledCourses.forEach(course => {
+        const progress = findProgressRecord(studentId, course._id);
+        totalProgress += progress.overallProgress;
+        
+        if (progress.overallProgress === 100) {
+            dashboardData.completedCourses++;
+        }
+        
+        dashboardData.recentActivity.push({
+            courseTitle: course.title,
+            lastActivity: progress.updatedAt,
+            progress: progress.overallProgress
+        });
+    });
+    
+    dashboardData.averageProgress = totalProgress / enrolledCourses.length || 0;
+    dashboardData.recentActivity.sort((a, b) => b.lastActivity - a.lastActivity).slice(0, 5);
+    
+    return dashboardData;
+}
+
+// Instructor Dashboard
+function generateInstructorDashboard(instructorId) {
+    const instructorCourses = findCoursesByInstructor(instructorId);
+    const dashboardData = {
+        totalCourses: instructorCourses.length,
+        totalStudents: 0,
+        activeStudents: 0,
+        coursesNeedingAttention: []
+    };
+    
+    instructorCourses.forEach(course => {
+        dashboardData.totalStudents += course.enrolledStudents.length;
+        
+        let activeCount = 0;
+        course.enrolledStudents.forEach(studentId => {
+            const progress = findProgressRecord(studentId, course._id);
+            const lastActivity = new Date(progress.updatedAt);
+            const sevenDaysAgo = new Date();
+            sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
+            
+            if (lastActivity > sevenDaysAgo) {
+                activeCount++;
+            }
+        });
+        
+        dashboardData.activeStudents += activeCount;
+        
+        if (activeCount < course.enrolledStudents.length * 0.5) {
+            dashboardData.coursesNeedingAttention.push(course.title);
+        }
+    });
+    
+    return dashboardData;
+}
+```
+
+### 4.6 Progress Tracking Algorithm
+```javascript
+// Calculate Overall Course Progress
+function calculateCourseProgress(studentId, courseId) {
+    const progress = findProgressRecord(studentId, courseId);
+    const course = findCourseById(courseId);
+    
+    const totalLessons = course.lessons.length;
+    const completedLessons = progress.completedLessons.length;
+    
+    const lessonWeight = 0.7;
+    const quizWeight = 0.3;
+    
+    const lessonProgress = (completedLessons / totalLessons) * lessonWeight;
+    
+    const lessonsWithQuizzes = course.lessons.filter(lesson => lesson.quiz).length;
+    const passedQuizzes = progress.quizScores.filter(score => score.score >= 70).length;
+    const quizProgress = lessonsWithQuizzes > 0 ? (passedQuizzes / lessonsWithQuizzes) * quizWeight : 0;
+    
+    const overallProgress = (lessonProgress + quizProgress) * 100;
+    
+    progress.overallProgress = Math.round(overallProgress);
+    updateProgressInDatabase(progress);
+    
+    return progress.overallProgress;
+}
+```
+
+## 5. Database Schema
 
 ### Users Collection
 ```javascript
@@ -145,7 +489,7 @@
 }
 ```
 
-## 5. API Endpoints
+## 6. API Endpoints
 
 ### Authentication Routes
 - `POST /api/auth/register` - User registration 
@@ -168,7 +512,7 @@
 - `PUT /api/progress/:courseId` - Update progress
 - `POST /api/progress/:courseId/quiz` - Submit quiz results
 
-## 6. Folder Structure
+## 7. Folder Structure
 
 ```
 lms-project/
@@ -193,7 +537,7 @@ lms-project/
 └── package.json
 ```
 
-## 7. Key Features for Portfolio Demonstration
+## 8. Key Features for Portfolio Demonstration
 
 ### Technical Skills Showcased
 - **Frontend**: React hooks, component composition, responsive design
@@ -217,10 +561,10 @@ lms-project/
 - Hot reload for development efficiency
 
 ### Production Deployment
-- **Frontend**: Vercel or Netlify
-- **Backend**: Heroku or Railway
+- **Frontend**: Vercel
+- **Backend**: Render
 - **Database**: MongoDB Atlas
-- **File Storage**: Cloudinary for images/documents
+- **File Storage**: Uploadthing
 
 ## 10. Testing Approach
 
@@ -257,6 +601,7 @@ If time permits or for continued development:
 - Advanced analytics dashboard
 - Mobile app version with React Native
 - Integration with external APIs
+- Payment integration using Stripe
 
 ## 13. Success Criteria
 
