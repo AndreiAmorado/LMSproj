@@ -1,3 +1,5 @@
+module.exports.mongoDB = {}
+
 const express = require("express");
 const cors = require("cors");
 const db = require("./config/db")
@@ -25,4 +27,3 @@ app.use("/users", userRoutes)
 app.listen(process.env.PORT || 6969, () => {
 	console.log(`API now listening on port ${process.env.PORT || 6969}`)
 });
-
