@@ -23,6 +23,7 @@ function App() {
             {/* Catch all route - 404 */}
             <Route path="*" element={<Navigate to="/login" replace />} />
           </Routes>
+          <h1>Hello World</h1>
         </div>
     </Router>
     </>
