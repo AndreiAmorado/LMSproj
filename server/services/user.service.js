@@ -17,7 +17,7 @@ module.exports.createUserService = (generateToken, User, bcrypt) => {
                 throw new Error('Invalid credentials');
             }
 
-            const token = generateToken({ id: user._id, role: user.role });
+            const token = generateToken({ id: user._id, isAdmin: user.isAdmin });
             const { password: _, ...userData } = user.toObject();
 
             return { token, user: userData };
@@ -44,6 +44,35 @@ module.exports.createUserService = (generateToken, User, bcrypt) => {
             return {
                 userData
             };
+        },
+        async deleteUser(id) {
+            const deletedUser = await User.findByIdAndDelete(id)
+            if(!deletedUser) {
+                throw new Error('User not found')
+            }
+            return deletedUser
+        },
+        async loginUserWithGoogle(user) {
+            const token = generateToken({ id: user._id, role: user.role});
+            const {password: _, ...userData} = user.toObject();
+
+            return {token, user: userData };
+        },
+        async updateUser(id, updates) {
+            if (updates.password) {
+                updates.password = await bcrypt.hash(updates.password, 10)
+            }
+
+            const user = await User.findByIdAndUpdate(id, updates, {
+                new: true,
+                runValidators: true
+            }).select('-password')
+
+            if(!user){
+                throw new Error ('User not found')
+            }
+
+            return user;
         }
     };
 }

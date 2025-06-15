@@ -23,7 +23,7 @@ module.exports.getUsers = async (req, res) => {
 // Get a single user by ID
 module.exports.getUserById = async (req, res) => {
   try {
-    const user = await userService.getUserById()
+    const user = await userService.getUserById(req.params.id)
     
     if (!user) return res.status(404).json({ error: 'User not found' });
     res.json(user);
@@ -47,19 +47,21 @@ module.exports.registerUser = async (req, res) => {
 // Update a user
 module.exports.updateUser = async (req, res) => {
   try {
-    const { password, ...updates } = req.body;
+   const {password, role, ...otherUpdates} = req.body;
+   console.log(req.body);
+  const updates = {...otherUpdates};
+  
+  if(role && !(req.user.role === 'admin' || req.user.role === 'instructor')) {
+    return res.status(403).json({error: 'Only admins and instructors can update user roles'})
+  }
 
-    if (password) {
-      updates.password = await bcrypt.hash(password, 10);
-    }
+  if (password) updates.password = password
 
-    const user = await User.findByIdAndUpdate(req.params.id, updates, {
-      new: true,
-      runValidators: true
-    }).select('-password');
-
-    if (!user) return res.status(404).json({ error: 'User not found' });
-    res.json(user);
+  if ((req.user.role === 'admin' || req.user.role === 'instructor') && role) {
+    updates.role = role
+  }
+  const updatedUser = await userService.updateUser(req.params.id, updates)
+  res.json(updatedUser);
   } catch (err) {
     res.status(400).json({ error: err.message });
   }
@@ -68,11 +70,14 @@ module.exports.updateUser = async (req, res) => {
 // Delete a user
 module.exports.deleteUser = async (req, res) => {
   try {
-    const deleted = await User.findByIdAndDelete(req.params.id);
-    if (!deleted) return res.status(404).json({ error: 'User not found' });
-    res.json({ message: 'User deleted' });
+    
+    const deletedUser = await userService.deleteUser(req.params.id)
+    res.status(200).json({
+      message: 'User deleted succesfully',
+      user: deletedUser
+    });
   } catch (err) {
-    res.status(400).json({ error: err.message });
+    res.status(404).json({error: err.message})
   }
 };
 
@@ -93,16 +98,12 @@ module.exports.loginUser = async (req, res) => {
 // Handle Google login
 module.exports.loginUserWithGoogle = async (req, res) => {
   try {
-    const user = req.user;
+    const { token, user } = await userService.loginUserWithGoogle(req.user);
 
-    const token = generateToken({ id: user._id, role: user.role });
-    const { password: _, ...userData } = user.toObject();
-
-
-    // res.json({ token, user: userData });
-    res.redirect(`${process.env.CLIENT_URL}/google-login?token=${token}&user=${JSON.stringify(userData)}`);
-
+    const encodedUser = encodeURIComponent(JSON.stringify(user));
+    res.redirect(`${process.env.CLIENT_URL}/google-login?token=${token}&user=${encodedUser}`);
   } catch (err) {
-    res.status(500).json({ error: 'Google login failed' });
+    console.error(err);
+    res.status(500).json({error: 'Google login failed' })
   }
 };

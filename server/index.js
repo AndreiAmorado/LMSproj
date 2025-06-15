@@ -8,7 +8,7 @@ const passport = require('passport');
 require('./config/passport');
 
 const userRoutes = require("./routes/user.route");
-// const courseRoutes = require("./routes/course.route");
+const courseRoutes = require("./routes/course.route");
 
 const app = express();
 //MongoDB Connection
@@ -26,7 +26,7 @@ app.use(express.json())
 app.use(express.urlencoded({extended:true}))
 
 app.use("/users", userRoutes)
-// app.use("/courses", courseRoutes)
+app.use("/courses", courseRoutes)
 
 app.listen(process.env.PORT || 6969, () => {
 	console.log(`API now listening on port ${process.env.PORT || 6969}`)
