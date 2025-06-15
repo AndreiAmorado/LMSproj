@@ -1,13 +1,21 @@
 const { generateToken } = require('../middlewares/auth');
 const User = require('../models/User');
 const bcrypt = require('bcrypt');
+const {createUserService} =  require('../services/user.service')
+
+const userService  = createUserService(generateToken, User, bcrypt)
+
+console.log(userService)
 
 // Get all users
 module.exports.getUsers = async (req, res) => {
   try {
-    const users = await User.find().select('-password');
+    const users = await userService.getUsers()
+    
     res.json(users);
+
   } catch (err) {
+
     res.status(500).json({ error: 'Server error' });
   }
 };
@@ -15,7 +23,8 @@ module.exports.getUsers = async (req, res) => {
 // Get a single user by ID
 module.exports.getUserById = async (req, res) => {
   try {
-    const user = await User.findById(req.params.id).select('-password');
+    const user = await userService.getUserById()
+    
     if (!user) return res.status(404).json({ error: 'User not found' });
     res.json(user);
   } catch (err) {
@@ -26,26 +35,9 @@ module.exports.getUserById = async (req, res) => {
 // Create a new user
 module.exports.registerUser = async (req, res) => {
   try {
-    const { name, email, password, loginType, role, avatar } = req.body;
 
-    const existing = await User.findOne({ email });
-    if (existing) return res.status(400).json({ error: 'Email already registered' });
-
-    const hashedPassword = loginType === 'local' ? await bcrypt.hash(password, 10) : undefined;
-
-    const user = new User({
-      name,
-      email,
-      password: hashedPassword,
-      loginType,
-      role,
-      avatar
-    });
-
-    await user.save();
-
-    const { password: _, ...userData } = user.toObject();
-
+    const { userData } = await userService.registerUser(req.body);
+    
     res.status(201).json(userData);
   } catch (err) {
     res.status(400).json({ error: err.message });
@@ -89,20 +81,9 @@ module.exports.loginUser = async (req, res) => {
   try {
     const { email, password } = req.body;
 
-    const user = await User.findOne({ email });
-    if (!user || user.loginType !== 'local') {
-      return res.status(401).json({ error: 'Invalid credentials' });
-    }
+    const {user, token} = await userService.loginUser(email, password)
 
-    const isMatch = await bcrypt.compare(password, user.password);
-    if (!isMatch) {
-      return res.status(401).json({ error: 'Invalid credentials' });
-    }
-
-    const token = generateToken({ id: user._id, role: user.role });
-    const { password: _, ...userData } = user.toObject();
-
-    res.json({ token, user: userData });
+    res.json({ token, user });
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'Server error' });

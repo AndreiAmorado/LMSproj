@@ -4,6 +4,7 @@ import Register from './pages/Register'
 import Login from './pages/Login'
 import Navbar from './components/Navbar';
 import './App.css'
+import GoogleRedirect from './pages/GoogleRedirect';
 
 function App() {
 
@@ -16,6 +17,7 @@ function App() {
             {/* Public Routes */}
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />
+            <Route path="/google-login" element={<GoogleRedirect />} />
             
             {/* Default redirect */}
             <Route path="/" element={<Navigate to="/login" replace />} />

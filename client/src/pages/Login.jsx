@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { Eye, EyeOff, Mail, Lock, GraduationCap } from 'lucide-react';
+import env from '../config/env';
+import axios from 'axios';
 
 export default function LoginPage() {
   const [formData, setFormData] = useState({
@@ -47,15 +49,31 @@ export default function LoginPage() {
     
     setIsLoading(true);
     
-    // Simulate API call
-    setTimeout(() => {
-      setIsLoading(false);
-      alert('Login successful! (This is a demo)');
-    }, 2000);
+    try {
+      const response = await axios.post(`${env.baseUrl}/users/login`, {
+          email: formData.email,
+          password: formData.password
+      });
+      console.log(response)
+      if (response.status!==200) {
+        throw new Error(response.data.error || 'Login Failed')
+      }
+
+      localStorage.setItem('token', response.data.token);
+      localStorage.setItem('user', JSON.stringify(response.data.user))
+
+      alert('Login Succesuful!')
+    } catch (err) {
+      console.error(err);
+      const errorMessage = err.response?.data?.error || 'Login Failed';
+      alert(`Login Failed: ${err.response.data}`)
+    } finally {
+      setIsLoading (false)
+    }
   };
 
   const handleGoogleSignIn = () => {
-    alert('Google Sign-In clicked! (Integration needed)');
+    window.location.href = `${env.baseUrl}/users/auth/google`
   };
 
   const handleForgotPassword = () => {

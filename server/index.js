@@ -16,7 +16,7 @@ db.dbconnect()
 
 //To be updated
 const corsSettings = {
-	origin: ['*']
+	origin: '*'
 }
 
 
