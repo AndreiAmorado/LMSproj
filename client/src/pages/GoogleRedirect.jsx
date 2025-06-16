@@ -24,8 +24,9 @@ export default function GoogleRedirect(){
         localStorage.setItem('user', user)
     }
     
-
-    return <>
-    {!isSuccess && <h4 className="text-center">Error logging in with Google.</h4>}
-    </>
+    return(
+        <>
+            {!isSuccess && <h4 className="text-center">Error logging in with Google.</h4>}
+        </>
+    )
 }

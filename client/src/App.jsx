@@ -5,6 +5,7 @@ import Login from './pages/Login'
 import Navbar from './components/Navbar';
 import './App.css'
 import GoogleRedirect from './pages/GoogleRedirect';
+import Home from './pages/Home';
 
 function App() {
 
@@ -15,12 +16,13 @@ function App() {
           <Navbar />
           <Routes>
             {/* Public Routes */}
+            <Route path="/" element={<Home />} />
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />
             <Route path="/google-login" element={<GoogleRedirect />} />
             
             {/* Default redirect */}
-            <Route path="/" element={<Navigate to="/login" replace />} />
+            <Route path="/" element={<Navigate to="/" replace />} />
             
             {/* Catch all route - 404 */}
             <Route path="*" element={<Navigate to="/login" replace />} />
