@@ -1,12 +1,15 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Eye, EyeOff, User, Mail, Lock, GraduationCap } from 'lucide-react';
+import env from '../config/env';
+import axios from 'axios';
 
 export default function RegisterPage() {
+  const navigate = useNavigate();
   const [formData, setFormData] = useState({
     name: '',
     email: '',
     password: '',
-    confirmPassword: '',
     role: 'student'
   });
   const [showPassword, setShowPassword] = useState(false);
@@ -52,21 +55,40 @@ export default function RegisterPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    
+
     if (!validateForm()) return;
-    
+
     setIsLoading(true);
-    
-    // Simulate API call
-    setTimeout(() => {
+    try {
+      console.log('Submitting payload:', formData);
+
+      const res = await axios.post(`${env.baseUrl}/users/register`, {
+        name: formData.name,
+        email: formData.email,
+        password: formData.password,
+        role: formData.role
+      });
+
+      console.log('Response data:', res.data);
+
+      alert('Registration successful!');
+      console.log('Registered user:', res.data);
+      // Optionally: localStorage.setItem('token', res.data.token);
+      navigate('/login'); // Redirect to login page after successful registration
+    } catch (err) {
+      const message = err.response?.data?.message || 'Registration failed';
+      alert(message);
+      console.error('Registration error:', err);
+    } finally {
       setIsLoading(false);
-      alert('Registration successful! (This is a demo)');
-    }, 2000);
+    }
   };
 
+
   const handleGoogleSignUp = () => {
-    alert('Google Sign-Up clicked! (Integration needed)');
+    window.location.href = `${env.baseUrl}/users/auth/google`;
   };
+
 
   return (
     <div className="min-h-screen flex items-center justify-center px-4 py-8" 
@@ -256,8 +278,9 @@ export default function RegisterPage() {
 
             {/* Submit Button */}
             <button
-              type="submit"
+              type="button"
               disabled={isLoading}
+              onClick={handleSubmit}
               className="w-full py-3 px-4 rounded-lg text-white font-semibold transition-all duration-200 hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed"
               style={{ 
                 background: 'linear-gradient(135deg, #F397D6 0%, #D7B8F3 100%)',
