@@ -10,6 +10,7 @@ export default function RegisterPage() {
     name: '',
     email: '',
     password: '',
+    confirmPassword: '',
     role: 'student'
   });
   const [showPassword, setShowPassword] = useState(false);

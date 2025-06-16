@@ -1,5 +1,5 @@
 const env = {
-    baseUrl: "http://localhost:7070"
+    baseUrl: "https://lms-backend-test.jcic.online"
 }
 
 export default env;
